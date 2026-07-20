@@ -1,0 +1,16 @@
+# Python / Backend
+ai-service/venv/
+ai-service/__pycache__/
+ai-service/.env
+*.pyc
+
+# Node.js / Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env
+*.log
+
+# OS Files
+.DS_Store
+Thumbs.db
