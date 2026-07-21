@@ -31,14 +31,20 @@ Sistem arka planda her 3 dakikada bir tüm havuzu (BIST ve Kripto) tarar. Bir va
 - **Yön Tespiti:** Mumun kapanışına göre olayın `ALIM (Pump)` veya `SATIŞ (Dump)` olduğuna karar verir.
 - **Telegram Entegrasyonu:** Akıllı tekrarlama filtresi ile aynı mum içinde sizi defalarca rahatsız etmeden telefonunuza 7/24 Telegram bildirimi yollar.
 
-### 🧠 2. Kantitatif Yapay Zeka Analizi
+### 📈 2. Trend Kırılım Radarı (Breakout Detection)
+Büyük oyuncuların (Smart Money) işleme girme noktası olan teknik direnç kırılımlarını "Günlük (1D)" periyotlarda tarar:
+- **50 Günlük Ortalama (EMA50):** Fiyat, 50 günlük güçlü direnci hacimli kestiği an tespit edilir.
+- **Bollinger Üst Bant Patlaması:** Fiyat sıkışıp üst bandı kırdığı an (sert yükseliş başlangıcı) yakalanır.
+- Kırılım gerçekleştiğinde Telegram üzerinden "🚀 TREND KIRILIMI" başlığıyla sinyal verir.
+
+### 🧠 3. Kantitatif Yapay Zeka Analizi
 Her varlık için saniyeler içinde aşağıdaki indikatörleri harmanlar ve bir **Alım/Satım/Nötr Puanı** oluşturur:
 - **Trend Tespiti:** EMA 50 & EMA 200 (Golden Cross / Death Cross analizi)
 - **Momentum & Dönüşler:** RSI ve Stokastik Osilatör üzerinden aşırı alım/satım veya "Dipten Dönüş (Reversal)" tespitleri.
 - **Baskı & Sıkışma:** MACD kesişimleri ve Bollinger Bantları sekmeleri.
 - **Volatilite:** ATR (Average True Range) tabanlı kısa, orta ve uzun vade hedef fiyat tahminleri (Price Projections).
 
-### 📰 3. Canlı Haber ve Fırsat Havuzu
+### 📰 4. Canlı Haber ve Fırsat Havuzu
 - **Global Haber Akışı:** Yahoo Finance API ile hisselere ait en son gelişmeleri arayüze taşır.
 - **Akıllı Tarayıcı (Scanner):** Hazır algoritma ile piyasadaki düzinelerce hisseyi tarar ve skoru yüksek, fırsat veren kağıtları ekranın sol panelinde "Fırsatlar" sekmesinde listeler.
 
