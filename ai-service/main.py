@@ -1,10 +1,11 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 import yfinance as yf
 import pandas as pd
 import pandas_ta as ta
 import os
 import requests
+import datetime
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -12,6 +13,7 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
 SENT_WHALES = set()
+SENT_BREAKOUTS = set()
 
 def send_telegram_message(text: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
@@ -505,6 +507,63 @@ def get_whales():
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+def check_breakouts_task():
+    try:
+        # 1 Yıllık veri çekiyoruz
+        data = yf.download(SCAN_POOL, period="1y", interval="1d", group_by="ticker", threads=True)
+        for symbol in SCAN_POOL:
+            try:
+                df = data[symbol].copy()
+                df = df.dropna()
+                if len(df) < 50:
+                    continue
+                
+                df.ta.ema(length=50, append=True)
+                df.ta.bbands(length=20, std=2, append=True)
+                
+                last_row = df.iloc[-1]
+                prev_row = df.iloc[-2]
+                
+                current_price = float(last_row['Close'])
+                prev_price = float(prev_row['Close'])
+                ema50 = float(last_row['EMA_50']) if 'EMA_50' in df.columns else None
+                bbu = float(last_row['BBU_20_2.0']) if 'BBU_20_2.0' in df.columns else None
+                
+                if not ema50 or not bbu:
+                    continue
+                
+                # Kırılım mantığı: Dün direncin altında kapatıp, bugün üstüne mi çıktı?
+                is_ema_breakout = prev_price <= ema50 and current_price > ema50
+                is_bbu_breakout = prev_price <= bbu and current_price > bbu
+                
+                if is_ema_breakout or is_bbu_breakout:
+                    today_str = datetime.datetime.now().strftime("%Y-%m-%d")
+                    breakout_id = f"{symbol}_{today_str}"
+                    
+                    if breakout_id not in SENT_BREAKOUTS:
+                        reason = "50 Günlük Ortalama (EMA50) Kırılımı" if is_ema_breakout else "Bollinger Üst Bant Patlaması"
+                        
+                        msg = f"🚀 <b>TREND KIRILIMI (Breakout)</b> 🚀\n\n"
+                        msg += f"<b>Hisse:</b> {symbol}\n"
+                        msg += f"<b>Kırılan Direnç:</b> {reason}\n"
+                        msg += f"<b>Canlı Fiyat:</b> {round(current_price, 2)}\n"
+                        msg += f"<b>Direnç Seviyesi:</b> {round(ema50 if is_ema_breakout else bbu, 2)}\n"
+                        msg += f"<b>Zaman:</b> Günlük (1D) Onay\n\n"
+                        msg += "<i>Smart Money alım bölgesine girildi.</i>"
+                        
+                        send_telegram_message(msg)
+                        SENT_BREAKOUTS.add(breakout_id)
+            except Exception as e:
+                continue
+    except Exception as e:
+        print("Breakout scan error:", e)
+
+@app.get("/")
+def health_check(background_tasks: BackgroundTasks):
+    background_tasks.add_task(get_whales)
+    background_tasks.add_task(check_breakouts_task)
+    return {"status": "ok", "message": "AI Trading Terminal is running 24/7."}
 
 if __name__ == "__main__":
     import uvicorn
