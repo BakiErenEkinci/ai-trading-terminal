@@ -14,6 +14,14 @@
 
 </div>
 
+<br>
+<div align="center">
+  <img src="assets/terminal.png" alt="AI Trading Terminal Arayüzü" width="800" style="border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.5);"/>
+  <br><br>
+  <img src="assets/telegram.png" alt="Telegram Balina Alarmı" width="350" style="border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.5);"/>
+</div>
+<br>
+
 ---
 
 ## 📖 Proje Hakkında
