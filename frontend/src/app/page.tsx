@@ -24,7 +24,7 @@ export default function Home() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`http://localhost:8000/api/analyze?symbol=${sym}&timeframe=${tf}`);
+      const res = await fetch(`https://ai-trading-terminal-mtzi.onrender.com/api/analyze?symbol=${sym}&timeframe=${tf}`);
       if (!res.ok) {
         const errorData = await res.json();
         throw new Error(errorData.detail || 'Hisse bulunamadı veya veri çekilemedi.');
@@ -44,7 +44,7 @@ export default function Home() {
     setViewMode('scanner');
     setScannerLoading(true);
     try {
-      const res = await fetch(`http://localhost:8000/api/scan`);
+      const res = await fetch(`https://ai-trading-terminal-mtzi.onrender.com/api/scan`);
       if (!res.ok) throw new Error('Tarama başarısız oldu.');
       const data = await res.json();
       setScannerResults(data.opportunities || []);
@@ -73,7 +73,7 @@ export default function Home() {
     const checkWhales = async () => {
       if (!isMounted) return;
       try {
-        const res = await fetch('http://localhost:8000/api/whales');
+        const res = await fetch('https://ai-trading-terminal-mtzi.onrender.com/api/whales');
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data?.whales && Array.isArray(data.whales)) {
