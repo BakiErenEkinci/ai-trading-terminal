@@ -8,14 +8,36 @@ import os
 import requests
 import datetime
 import asyncio
+import json
 from dotenv import load_dotenv
 
 load_dotenv()
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-SENT_WHALES = set()
-SENT_BREAKOUTS = set()
+MEMORY_FILE = "bot_memory.json"
+
+def load_memory():
+    if os.path.exists(MEMORY_FILE):
+        try:
+            with open(MEMORY_FILE, "r") as f:
+                data = json.load(f)
+                return set(data.get("whales", [])), set(data.get("breakouts", []))
+        except:
+            return set(), set()
+    return set(), set()
+
+def save_memory(whales_set, breakouts_set):
+    try:
+        with open(MEMORY_FILE, "w") as f:
+            json.dump({
+                "whales": list(whales_set),
+                "breakouts": list(breakouts_set)
+            }, f)
+    except:
+        pass
+
+SENT_WHALES, SENT_BREAKOUTS = load_memory()
 
 def send_telegram_message(text: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
@@ -535,6 +557,7 @@ def get_whales():
                         
                         send_telegram_message(msg)
                         SENT_WHALES.add(whale_id)
+                        save_memory(SENT_WHALES, SENT_BREAKOUTS)
             except Exception as e:
                 continue
                 
@@ -591,6 +614,7 @@ def check_breakouts_task():
                         
                         send_telegram_message(msg)
                         SENT_BREAKOUTS.add(breakout_id)
+                        save_memory(SENT_WHALES, SENT_BREAKOUTS)
             except Exception as e:
                 continue
     except Exception as e:
