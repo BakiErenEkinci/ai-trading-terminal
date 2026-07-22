@@ -1,11 +1,13 @@
 from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 import yfinance as yf
 import pandas as pd
 import pandas_ta as ta
 import os
 import requests
 import datetime
+import asyncio
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -29,7 +31,29 @@ def send_telegram_message(text: str):
     except Exception as e:
         print("Telegram error:", e)
 
-app = FastAPI(title="AI Trading Analysis Engine")
+async def autonomous_scanner():
+    """Arka planda kimse siteye girmese bile 3 dakikada bir tarama yapan otonom motor."""
+    while True:
+        try:
+            # 1. Balina Taramasını Çalıştır
+            get_whales()
+            # 2. Trend Kırılım Taramasını Çalıştır (Günde 1 veya daha az alarm atar)
+            check_breakouts_task()
+        except Exception as e:
+            print("Otonom tarama hatası:", e)
+        
+        # 3 dakika bekle ve döngüyü tekrarla
+        await asyncio.sleep(180)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Sunucu başladığında otonom tarayıcıyı da başlat
+    task = asyncio.create_task(autonomous_scanner())
+    yield
+    # Sunucu kapanırken yapılacaklar
+    task.cancel()
+
+app = FastAPI(title="AI Trading Analysis Engine", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -573,10 +597,8 @@ def check_breakouts_task():
         print("Breakout scan error:", e)
 
 @app.get("/")
-def health_check(background_tasks: BackgroundTasks):
-    background_tasks.add_task(get_whales)
-    background_tasks.add_task(check_breakouts_task)
-    return {"status": "ok", "message": "AI Trading Terminal is running 24/7."}
+def health_check():
+    return {"status": "ok", "message": "AI Trading Terminal is running 24/7. Autonomous scanner is active."}
 
 if __name__ == "__main__":
     import uvicorn
