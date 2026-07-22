@@ -117,37 +117,47 @@ export default function Home() {
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col p-4 gap-4 font-sans selection:bg-zinc-800">
       
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-zinc-800 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-green-500/20 flex items-center justify-center border border-green-500/50 cursor-pointer" onClick={() => setViewMode('terminal')}>
-            <Zap className="w-4 h-4 text-green-400" />
+      <header className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-zinc-800 pb-4 gap-4">
+        <div className="flex items-center justify-between w-full md:w-auto">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-green-500/20 flex items-center justify-center border border-green-500/50 cursor-pointer" onClick={() => setViewMode('terminal')}>
+              <Zap className="w-4 h-4 text-green-400" />
+            </div>
+            <h1 className="text-xl font-bold tracking-tight cursor-pointer" onClick={() => setViewMode('terminal')}>
+              AI Trading Terminal <span className="text-zinc-500 font-normal text-sm ml-2 hidden md:inline">MVP v2.0</span>
+            </h1>
           </div>
-          <h1 className="text-xl font-bold tracking-tight cursor-pointer" onClick={() => setViewMode('terminal')}>
-            AI Trading Terminal <span className="text-zinc-500 font-normal text-sm ml-2">MVP v2.0</span>
-          </h1>
+          {/* Fırsat tarayıcı butonunu mobilde sağ üste alalım */}
+          <button 
+             onClick={runScanner}
+             className="md:hidden flex items-center gap-2 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white px-3 py-1.5 rounded-md transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)] text-xs"
+           >
+             <Radar className="w-3 h-3" />
+             Tarayıcı
+           </button>
         </div>
-        <div className="flex gap-4 text-sm font-medium items-center">
+        <div className="flex flex-col md:flex-row gap-4 text-sm font-medium items-center w-full md:w-auto">
            <button 
              onClick={runScanner}
-             className="flex items-center gap-2 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white px-4 py-1.5 rounded-md transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
+             className="hidden md:flex items-center gap-2 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white px-4 py-1.5 rounded-md transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]"
            >
              <Radar className="w-4 h-4" />
              Fırsat Tarayıcı
            </button>
            
-           <form onSubmit={handleSearch} className="flex items-center gap-2 bg-zinc-900 border border-zinc-700 rounded-md overflow-hidden focus-within:border-green-500 transition-colors ml-4">
+           <form onSubmit={handleSearch} className="flex items-center gap-2 bg-zinc-900 border border-zinc-700 rounded-md overflow-hidden focus-within:border-green-500 transition-colors w-full md:w-auto md:ml-4">
               <input 
                 type="text" 
                 value={symbolInput}
                 onChange={(e) => setSymbolInput(e.target.value)}
                 placeholder="Örn: AAPL, BTC-USD, THYAO.IS" 
-                className="bg-transparent border-none outline-none px-3 py-1.5 text-zinc-100 placeholder:text-zinc-500 w-64"
+                className="bg-transparent border-none outline-none px-3 py-1.5 text-zinc-100 placeholder:text-zinc-500 w-full md:w-64"
               />
               <button type="submit" className="px-3 text-zinc-400 hover:text-zinc-100" disabled={loading}>
                 <Search className="w-4 h-4" />
               </button>
            </form>
-           <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-zinc-900 border border-zinc-800">
+           <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-md bg-zinc-900 border border-zinc-800">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
             Veri Kaynağı: <span className="text-zinc-400">Yahoo Finance</span>
           </div>
@@ -223,10 +233,10 @@ export default function Home() {
           </div>
         ) : (
           /* TERMINAL EKRANI */
-          <div className="grid grid-cols-12 gap-4">
+          <div className="flex flex-col lg:grid lg:grid-cols-12 gap-4">
             
             {/* Left Panel: Watchlist */}
-            <div className="col-span-3 flex flex-col gap-4">
+            <div className="lg:col-span-3 flex flex-col gap-4 order-2 lg:order-1">
               <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4 shadow-lg flex-1">
                 <h2 className="font-semibold text-zinc-100 mb-4 flex items-center gap-2">
                   <Activity className="w-4 h-4 text-zinc-400" />
@@ -252,7 +262,7 @@ export default function Home() {
             </div>
 
             {/* Center Panel: Chart */}
-            <div className="col-span-6 flex flex-col gap-4">
+            <div className="lg:col-span-6 flex flex-col gap-4 order-1 lg:order-2">
               <div className="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-lg p-2 shadow-lg">
                  <div className="flex gap-1">
                     {['1G', '1H', '1A', '1Y', '5Y'].map((tf) => (
@@ -272,7 +282,7 @@ export default function Home() {
                  {loading && <div className="text-xs text-zinc-500 pr-2 animate-pulse">Veri Çekiliyor...</div>}
               </div>
 
-              <div className="h-[500px] w-full relative rounded-lg">
+              <div className="h-[350px] lg:h-[500px] w-full relative rounded-lg">
                  {loading && !analysisData ? (
                     <div className="w-full h-full flex items-center justify-center bg-zinc-950 border border-zinc-800 rounded-lg">
                        <div className="animate-spin w-8 h-8 border-4 border-green-500 border-t-transparent rounded-full"></div>
@@ -291,7 +301,7 @@ export default function Home() {
                   <TrendingUp className="w-4 h-4 text-zinc-400" />
                   Teknik Göstergeler ({timeframe})
                 </h2>
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-zinc-900/50 p-3 rounded border border-zinc-800/50 text-center">
                     <div className="text-xs text-zinc-400 mb-1">Fiyat</div>
                     <div className="text-lg font-mono text-zinc-200">{analysisData ? analysisData.current_price : '-'}</div>
@@ -335,7 +345,7 @@ export default function Home() {
             </div>
 
             {/* Right Panel: AI Asistan */}
-            <div className="col-span-3 flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-100px)] custom-scrollbar">
+            <div className="lg:col-span-3 flex flex-col gap-4 overflow-y-auto max-h-none lg:max-h-[calc(100vh-100px)] custom-scrollbar order-3">
               <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800 rounded-lg p-5 shadow-lg relative overflow-hidden group flex-none">
                 <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                   <Bot className="w-48 h-48 text-zinc-100" />
@@ -404,7 +414,7 @@ export default function Home() {
       </main>
 
       {/* Whale Alerts Toast (Balina Alarmları) */}
-      <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50 pointer-events-none">
+      <div className="fixed bottom-4 right-4 lg:bottom-6 lg:right-6 flex flex-col gap-3 z-50 pointer-events-none w-[90vw] lg:w-auto lg:max-w-sm">
         {whales.map((whale, idx) => (
           <div 
             key={idx} 
