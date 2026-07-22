@@ -67,18 +67,23 @@ export default function Home() {
 
   // Balina (Whale) Radar Arka Plan Sorgusu
   useEffect(() => {
+    let isMounted = true;
+    let timeoutId: NodeJS.Timeout;
+
     const checkWhales = async () => {
+      if (!isMounted) return;
       try {
         const res = await fetch('http://localhost:8000/api/whales');
         if (res.ok) {
           const data = await res.json();
-          // Eğer yeni balinalar varsa state'i güncelle
-          if (data.whales && data.whales.length > 0) {
-            const newWhales = data.whales.filter((w: any) => w.is_new);
+          if (isMounted && data?.whales && Array.isArray(data.whales)) {
+            const newWhales = data.whales.filter((w: any) => w?.is_new);
             if (newWhales.length > 0) {
               setWhales(newWhales);
-              // Alarmı 1 dakika sonra ekrandan sil
-              setTimeout(() => setWhales([]), 60000);
+              if (timeoutId) clearTimeout(timeoutId);
+              timeoutId = setTimeout(() => {
+                if (isMounted) setWhales([]);
+              }, 60000);
             }
           }
         }
@@ -92,7 +97,12 @@ export default function Home() {
     
     // Ardından her 3 dakikada bir (180.000 ms) kontrol et
     const interval = setInterval(checkWhales, 180000);
-    return () => clearInterval(interval);
+    
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
