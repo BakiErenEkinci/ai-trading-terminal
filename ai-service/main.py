@@ -69,6 +69,9 @@ async def autonomous_scanner():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Sunucu başladığında test/bilgi mesajı gönder
+    send_telegram_message("🟢 <b>AI Trading Terminal Aktif!</b>\nOtonom tarayıcı başlatıldı, 7/24 piyasayı izliyor.")
+    
     # Sunucu başladığında otonom tarayıcıyı da başlat
     task = asyncio.create_task(autonomous_scanner())
     yield
