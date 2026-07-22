@@ -74,9 +74,12 @@ export default function Home() {
           const data = await res.json();
           // Eğer yeni balinalar varsa state'i güncelle
           if (data.whales && data.whales.length > 0) {
-            setWhales(data.whales);
-            // Alarmı 1 dakika sonra ekrandan sil
-            setTimeout(() => setWhales([]), 60000);
+            const newWhales = data.whales.filter((w: any) => w.is_new);
+            if (newWhales.length > 0) {
+              setWhales(newWhales);
+              // Alarmı 1 dakika sonra ekrandan sil
+              setTimeout(() => setWhales([]), 60000);
+            }
           }
         }
       } catch (err) {

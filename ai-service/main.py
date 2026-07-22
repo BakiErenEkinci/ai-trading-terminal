@@ -471,23 +471,36 @@ def get_whales():
                     
                 ratio = last_vol / last_vol_ma
                 
-                # Hacim 3 katından ( %300 ) fazlaysa balina vardır
+                # Mum eskiyse (Piyasa kapalıyken son kalan mumu defalarca göstermemesi için)
+                last_time = df.index[-1]
+                if last_time.tzinfo is not None:
+                    last_utc = last_time.tz_convert('UTC').tz_localize(None)
+                else:
+                    last_utc = last_time
+                now = pd.Timestamp.utcnow().tz_localize(None)
+                
+                if (now - last_utc).total_seconds() > 3600:
+                    continue
+                
                 if ratio > 3.0:
                     # Mum yeşil mi kırmızı mı? (Alım mı Satım mı?)
                     direction = "pump" if last_row['Close'] >= last_row['Open'] else "dump"
                     time_str = str(df.index[-1].strftime("%H:%M"))
+                    
+                    whale_id = f"{symbol}_{time_str}"
+                    is_new = whale_id not in SENT_WHALES
                     
                     whales.append({
                         "symbol": symbol,
                         "ratio": round(float(ratio), 1),
                         "direction": direction,
                         "price": round(float(last_row['Close']), 2),
-                        "time": time_str
+                        "time": time_str,
+                        "is_new": is_new
                     })
                     
                     # Telegram bildirim mekanizması (aynı mum için tekrar atılmasın diye kontrol)
-                    whale_id = f"{symbol}_{time_str}"
-                    if whale_id not in SENT_WHALES:
+                    if is_new:
                         direction_text = "🐳 ALIM (Pump)" if direction == "pump" else "🩸 SATIŞ (Dump)"
                         msg = f"🚨 <b>BALİNA ALARMI</b> 🚨\n\n"
                         msg += f"<b>Hisse:</b> {symbol}\n"
