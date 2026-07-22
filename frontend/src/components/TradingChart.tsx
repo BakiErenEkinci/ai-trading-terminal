@@ -40,8 +40,12 @@ export function TradingChart({ symbol, data, timeframe }: { symbol: string, data
             type: 'volume',
         },
         priceScaleId: '', // Bu seriyi ana fiyattan ayırır
+    });
+    
+    // Hacim barları grafiğin en alt %20'sinde yer alır
+    chart.priceScale('').applyOptions({
         scaleMargins: {
-            top: 0.8, // Hacim barları grafiğin en alt %20'sinde yer alır
+            top: 0.8,
             bottom: 0,
         },
     });
