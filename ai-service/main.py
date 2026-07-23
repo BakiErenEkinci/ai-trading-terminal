@@ -576,8 +576,8 @@ def get_whales():
 
 def check_breakouts_task():
     try:
-        # 1 Yıllık yerine 3 aylık veri çekiyoruz (Sadece EMA 50 baz alındığı için fazlasıyla yeterli ve çok hızlı)
-        data = yf.download(SCAN_POOL, period="3mo", interval="1d", group_by="ticker", threads=True)
+        # EMA 50'nin matematiksel olarak tam oturması (milimetrik hesap) için 6 aylık veri çekiyoruz
+        data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=True)
         for symbol in SCAN_POOL:
             try:
                 df = data[symbol].copy()
