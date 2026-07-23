@@ -55,15 +55,18 @@ def send_telegram_message(text: str):
 
 async def autonomous_scanner():
     """Arka planda kimse siteye girmese bile 3 dakikada bir tarama yapan otonom motor."""
+    counter = 0
     while True:
         try:
-            # 1. Balina Taramasını Çalıştır
+            # 1. Balina Taramasını Çalıştır (Her 3 dakikada bir)
             get_whales()
-            # 2. Trend Kırılım Taramasını Çalıştır (Günde 1 veya daha az alarm atar)
-            check_breakouts_task()
+            # 2. Trend Kırılım Taramasını Çalıştır (Sadece saatte 1 kez - Kotayı korur)
+            if counter % 20 == 0:
+                check_breakouts_task()
         except Exception as e:
             print("Otonom tarama hatası:", e)
         
+        counter += 1
         # 3 dakika bekle ve döngüyü tekrarla
         await asyncio.sleep(180)
 
@@ -376,8 +379,8 @@ SCAN_POOL = [
 @app.get("/api/scan")
 def scan_opportunities():
     try:
-        # 1 Yıllık veri çekiyoruz (EMA 200 ve geniş trend hesaplayabilmek için)
-        data = yf.download(SCAN_POOL, period="1y", interval="1d", group_by="ticker", threads=True)
+        # 6 Aylık veri çekiyoruz (EMA 50 ve geniş trend için yeterli, 1 yıllığa göre x2 kat hızlı)
+        data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=True)
         
         opportunities = []
         
@@ -496,8 +499,8 @@ def get_whales():
     Son 15 dakikalık verilerde hacmi %300'den fazla artan hisseleri bulur (Balina Atağı).
     """
     try:
-        # Son 5 günün 15 dakikalık mumlarını çekiyoruz
-        data = yf.download(SCAN_POOL, period="5d", interval="15m", group_by="ticker", threads=True)
+        # Son 1 günün 15 dakikalık mumlarını çekiyoruz (5 güne kıyasla 5 kat daha az veri = anında yanıt)
+        data = yf.download(SCAN_POOL, period="1d", interval="15m", group_by="ticker", threads=True)
         whales = []
         
         for symbol in SCAN_POOL:
@@ -573,8 +576,8 @@ def get_whales():
 
 def check_breakouts_task():
     try:
-        # 1 Yıllık veri çekiyoruz
-        data = yf.download(SCAN_POOL, period="1y", interval="1d", group_by="ticker", threads=True)
+        # 1 Yıllık yerine 3 aylık veri çekiyoruz (Sadece EMA 50 baz alındığı için fazlasıyla yeterli ve çok hızlı)
+        data = yf.download(SCAN_POOL, period="3mo", interval="1d", group_by="ticker", threads=True)
         for symbol in SCAN_POOL:
             try:
                 df = data[symbol].copy()
