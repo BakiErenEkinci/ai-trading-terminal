@@ -126,4 +126,5 @@ Eğer bilgisayarınız kapalıyken bile telefonunuza bildirim gelmesini istiyors
 <i>"Trend is your friend, but volume is your guide."</i>
 <br><br>
 <b>Geliştirici: Eren</b>
+https://ai-trading-terminal-five.vercel.app/
 </div>
