@@ -11,6 +11,7 @@ export default function Home() {
   const [timeframe, setTimeframe] = useState('1Y');
   
   const [loading, setLoading] = useState(false);
+  const [isWakingUp, setIsWakingUp] = useState(false);
   const [error, setError] = useState('');
   const [analysisData, setAnalysisData] = useState<any>(null);
 
@@ -22,9 +23,16 @@ export default function Home() {
 
   const fetchAnalysis = async (sym: string, tf: string) => {
     setLoading(true);
+    setIsWakingUp(false);
     setError('');
+    
+    const wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
+
     try {
       const res = await fetch(`https://ai-trading-terminal-mtzi.onrender.com/api/analyze?symbol=${sym}&timeframe=${tf}`);
+      clearTimeout(wakeTimer);
+      setIsWakingUp(false);
+      
       if (!res.ok) {
         const errorData = await res.json();
         throw new Error(errorData.detail || 'Hisse bulunamadı veya veri çekilemedi.');
@@ -43,8 +51,15 @@ export default function Home() {
   const runScanner = async () => {
     setViewMode('scanner');
     setScannerLoading(true);
+    setIsWakingUp(false);
+    
+    const wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
+
     try {
       const res = await fetch(`https://ai-trading-terminal-mtzi.onrender.com/api/scan`);
+      clearTimeout(wakeTimer);
+      setIsWakingUp(false);
+      
       if (!res.ok) throw new Error('Tarama başarısız oldu.');
       const data = await res.json();
       setScannerResults(data.opportunities || []);
@@ -182,6 +197,12 @@ export default function Home() {
                    <div className="w-full h-64 flex flex-col items-center justify-center text-zinc-400">
                       <Radar className="w-12 h-12 text-green-500 animate-ping mb-4" />
                       <div>Piyasa Taranıyor (BIST & Kripto)... Lütfen bekleyin.</div>
+                      {isWakingUp && (
+                        <div className="mt-4 text-yellow-500 text-sm animate-pulse bg-yellow-500/10 px-4 py-2 rounded-lg border border-yellow-500/20 text-center">
+                          Ücretsiz bulut sunucusu (Render) uykudan uyanıyor...<br/>
+                          Bu işlem ilk girişte yaklaşık <strong>1-2 dakika</strong> sürebilir, lütfen ekranı kapatmayın.
+                        </div>
+                      )}
                    </div>
                 ) : scannerResults.length > 0 ? (
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -284,8 +305,13 @@ export default function Home() {
 
               <div className="h-[350px] lg:h-[500px] w-full relative rounded-lg">
                  {loading && !analysisData ? (
-                    <div className="w-full h-full flex items-center justify-center bg-zinc-950 border border-zinc-800 rounded-lg">
-                       <div className="animate-spin w-8 h-8 border-4 border-green-500 border-t-transparent rounded-full"></div>
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-950 border border-zinc-800 rounded-lg p-6">
+                       <div className="animate-spin w-8 h-8 border-4 border-green-500 border-t-transparent rounded-full mb-4"></div>
+                       {isWakingUp && (
+                         <div className="text-yellow-500 text-sm animate-pulse bg-yellow-500/10 px-4 py-2 rounded-lg border border-yellow-500/20 text-center max-w-sm">
+                           Sunucu uykudan uyanıyor... Bu işlem yaklaşık <strong>1-2 dakika</strong> sürebilir, lütfen bekleyin.
+                         </div>
+                       )}
                     </div>
                  ) : analysisData ? (
                     <TradingChart symbol={currentSymbol} data={analysisData.chart_data} timeframe={timeframe} />
