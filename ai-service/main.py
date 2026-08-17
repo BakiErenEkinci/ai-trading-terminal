@@ -67,8 +67,8 @@ async def autonomous_scanner():
             print("Otonom tarama hatası:", e)
         
         counter += 1
-        # 3 dakika bekle ve döngüyü tekrarla
-        await asyncio.sleep(180)
+        # 5 dakika bekle ve döngüyü tekrarla (Yahoo Finance kotasını korumak için)
+        await asyncio.sleep(300)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -379,8 +379,9 @@ SCAN_POOL = [
 @app.get("/api/scan")
 def scan_opportunities():
     try:
-        # 6 Aylık veri çekiyoruz (EMA 50 ve geniş trend için yeterli, 1 yıllığa göre x2 kat hızlı)
-        data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=True)
+        # 6 Aylık veri çekiyoruz (EMA 50 ve geniş trend için yeterli)
+        # Yahoo Finance 'Too Many Requests' hatasını önlemek için threads=False yapıldı
+        data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=False)
         
         opportunities = []
         
@@ -499,8 +500,8 @@ def get_whales():
     Son 15 dakikalık verilerde hacmi %300'den fazla artan hisseleri bulur (Balina Atağı).
     """
     try:
-        # Son 1 günün 15 dakikalık mumlarını çekiyoruz (5 güne kıyasla 5 kat daha az veri = anında yanıt)
-        data = yf.download(SCAN_POOL, period="1d", interval="15m", group_by="ticker", threads=True)
+        # Son 1 günün 15 dakikalık mumları. Hızlı tarama için threads=False
+        data = yf.download(SCAN_POOL, period="1d", interval="15m", group_by="ticker", threads=False)
         whales = []
         
         for symbol in SCAN_POOL:
@@ -577,7 +578,7 @@ def get_whales():
 def check_breakouts_task():
     try:
         # EMA 50'nin matematiksel olarak tam oturması (milimetrik hesap) için 6 aylık veri çekiyoruz
-        data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=True)
+        data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=False)
         for symbol in SCAN_POOL:
             try:
                 df = data[symbol].copy()
