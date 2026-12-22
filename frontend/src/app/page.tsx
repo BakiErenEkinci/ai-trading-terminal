@@ -4,6 +4,15 @@ import { useState, useEffect } from 'react';
 import { TradingChart } from '@/components/TradingChart';
 import { Activity, TrendingUp, Zap, Search, Bot, Radar, Newspaper } from 'lucide-react';
 
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === 'development'
+    ? 'http://localhost:8000'
+    : 'https://ai-trading-terminal-mtzi.onrender.com')
+).replace(/\/+$/, '');
+
+const SYMBOL_REGEX = /^[A-Z0-9.\-^=]{1,15}$/;
+
 export default function Home() {
   const [viewMode, setViewMode] = useState<'terminal' | 'scanner'>('terminal');
   const [symbolInput, setSymbolInput] = useState('THYAO.IS');
@@ -22,6 +31,12 @@ export default function Home() {
   const [whales, setWhales] = useState<any[]>([]);
 
   const fetchAnalysis = async (sym: string, tf: string) => {
+    const cleanSymbol = sym.trim().toUpperCase();
+    if (!SYMBOL_REGEX.test(cleanSymbol)) {
+      setError('Geçersiz sembol formatı. Örn: THYAO.IS, AAPL, BTC-USD');
+      return;
+    }
+
     setLoading(true);
     setIsWakingUp(false);
     setError('');
@@ -29,19 +44,23 @@ export default function Home() {
     const wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
 
     try {
-      const res = await fetch(`https://ai-trading-terminal-mtzi.onrender.com/api/analyze?symbol=${sym}&timeframe=${tf}`);
+      const res = await fetch(
+        `${API_BASE_URL}/api/analyze?symbol=${encodeURIComponent(cleanSymbol)}&timeframe=${encodeURIComponent(tf)}`
+      );
       clearTimeout(wakeTimer);
       setIsWakingUp(false);
       
       if (!res.ok) {
-        const errorData = await res.json();
+        const errorData = await res.json().catch(() => ({}));
         throw new Error(errorData.detail || 'Hisse bulunamadı veya veri çekilemedi.');
       }
       const data = await res.json();
       setAnalysisData(data);
-      setCurrentSymbol(sym);
+      setCurrentSymbol(cleanSymbol);
       setTimeframe(tf);
     } catch (err: any) {
+      clearTimeout(wakeTimer);
+      setIsWakingUp(false);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -56,14 +75,19 @@ export default function Home() {
     const wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
 
     try {
-      const res = await fetch(`https://ai-trading-terminal-mtzi.onrender.com/api/scan`);
+      const res = await fetch(`${API_BASE_URL}/api/scan`);
       clearTimeout(wakeTimer);
       setIsWakingUp(false);
       
-      if (!res.ok) throw new Error('Tarama başarısız oldu.');
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.detail || 'Tarama başarısız oldu.');
+      }
       const data = await res.json();
       setScannerResults(data.opportunities || []);
     } catch (err: any) {
+      clearTimeout(wakeTimer);
+      setIsWakingUp(false);
       alert(err.message);
     } finally {
       setScannerLoading(false);
@@ -88,7 +112,7 @@ export default function Home() {
     const checkWhales = async () => {
       if (!isMounted) return;
       try {
-        const res = await fetch('https://ai-trading-terminal-mtzi.onrender.com/api/whales');
+        const res = await fetch(`${API_BASE_URL}/api/whales`);
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data?.whales && Array.isArray(data.whales)) {
@@ -164,6 +188,7 @@ export default function Home() {
               <input 
                 type="text" 
                 value={symbolInput}
+                maxLength={15}
                 onChange={(e) => setSymbolInput(e.target.value)}
                 placeholder="Örn: AAPL, BTC-USD, THYAO.IS" 
                 className="bg-transparent border-none outline-none px-3 py-1.5 text-zinc-100 placeholder:text-zinc-500 w-full md:w-64"
@@ -355,12 +380,20 @@ export default function Home() {
                 </h2>
                 <div className="flex flex-col gap-2 max-h-[250px] overflow-y-auto custom-scrollbar">
                   {analysisData?.news && analysisData.news.length > 0 ? (
-                    analysisData.news.map((n: any, idx: number) => (
-                      <a key={idx} href={n.link} target="_blank" rel="noreferrer" className="block p-3 bg-zinc-900/50 hover:bg-zinc-800/80 rounded border border-zinc-800/50 transition-colors">
-                        <div className="text-sm font-medium text-blue-400 hover:underline">{n.title}</div>
-                        <div className="text-xs text-zinc-500 mt-1">{n.publisher}</div>
-                      </a>
-                    ))
+                    analysisData.news.map((n: any, idx: number) => {
+                      const safeHref = typeof n.link === 'string' && /^https?:\/\//i.test(n.link) ? n.link : undefined;
+                      return safeHref ? (
+                        <a key={idx} href={safeHref} target="_blank" rel="noopener noreferrer" className="block p-3 bg-zinc-900/50 hover:bg-zinc-800/80 rounded border border-zinc-800/50 transition-colors">
+                          <div className="text-sm font-medium text-blue-400 hover:underline">{n.title}</div>
+                          <div className="text-xs text-zinc-500 mt-1">{n.publisher}</div>
+                        </a>
+                      ) : (
+                        <div key={idx} className="block p-3 bg-zinc-900/50 rounded border border-zinc-800/50">
+                          <div className="text-sm font-medium text-zinc-200">{n.title}</div>
+                          <div className="text-xs text-zinc-500 mt-1">{n.publisher}</div>
+                        </div>
+                      );
+                    })
                   ) : (
                     <div className="text-sm text-zinc-500 italic p-3 bg-zinc-900/30 rounded border border-zinc-800/30 text-center">
                       Bu hisse için Yahoo Finance'te güncel haber bulunamadı.

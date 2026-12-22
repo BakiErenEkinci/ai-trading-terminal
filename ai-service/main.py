@@ -1,10 +1,14 @@
-from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+from collections import defaultdict, deque
 import yfinance as yf
 import pandas as pd
 import pandas_ta as ta
 import os
+import re
+import time
 import requests
 import datetime
 import asyncio
@@ -31,8 +35,8 @@ def save_memory(whales_set, breakouts_set):
     try:
         with open(MEMORY_FILE, "w") as f:
             json.dump({
-                "whales": list(whales_set),
-                "breakouts": list(breakouts_set)
+                "whales": list(whales_set)[-1000:],
+                "breakouts": list(breakouts_set)[-1000:]
             }, f)
     except:
         pass
@@ -83,13 +87,85 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Trading Analysis Engine", lifespan=lifespan)
 
+# Güvenli CORS Yapılandırması: Sadece resmi arayüz ve lokal geliştirme adreslerine izin verilir
+DEFAULT_ALLOWED_ORIGINS = [
+    "https://ai-trading-terminal-five.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+EXTRA_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=DEFAULT_ALLOWED_ORIGINS + EXTRA_ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept"],
 )
+
+# Girdi Doğrulama (Sembol formatı) ve Bellek İçi Önbellek / Rate Limit Koruması
+SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.\-\^=]{1,15}$")
+RATE_LIMIT_WINDOW_SEC = 60
+RATE_LIMIT_BUCKETS: dict[str, deque] = defaultdict(deque)
+API_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+def get_cached_response(key: str, ttl_seconds: int):
+    entry = API_CACHE.get(key)
+    if entry and (time.monotonic() - entry[0]) < ttl_seconds:
+        return entry[1]
+    return None
+
+
+def set_cached_response(key: str, payload: dict, max_entries: int = 120):
+    now_mono = time.monotonic()
+    if len(API_CACHE) >= max_entries:
+        # Süresi dolmuş veya en eski kaydı temizle (RAM sızıntısını önler)
+        oldest_key = min(API_CACHE, key=lambda k: API_CACHE[k][0])
+        API_CACHE.pop(oldest_key, None)
+    API_CACHE[key] = (now_mono, payload)
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/") and request.method != "OPTIONS":
+        forwarded_for = request.headers.get("x-forwarded-for", "")
+        client_ip = (
+            forwarded_for.split(",")[0].strip()
+            if forwarded_for
+            else (request.client.host if request.client else "unknown")
+        )
+        is_heavy = path in ("/api/scan", "/api/whales")
+        bucket_key = f"{client_ip}:{'heavy' if is_heavy else 'standard'}"
+        max_requests = 10 if is_heavy else 30
+
+        now_mono = time.monotonic()
+        if len(RATE_LIMIT_BUCKETS) > 5000:
+            RATE_LIMIT_BUCKETS.clear()
+
+        timestamps = RATE_LIMIT_BUCKETS[bucket_key]
+        while timestamps and (now_mono - timestamps[0]) > RATE_LIMIT_WINDOW_SEC:
+            timestamps.popleft()
+
+        if len(timestamps) >= max_requests:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": "Çok fazla istek gönderildi. Lütfen 1 dakika bekleyip tekrar deneyin."
+                },
+            )
+        timestamps.append(now_mono)
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 def generate_ai_analysis(current_price, rsi, macd, macd_signal, ema50, ema200, atr, bbl, bbu, stoch_k, last_volume, volume_ma):
     short_term = "Kısa vade verileri toplanıyor..."
@@ -226,6 +302,15 @@ def generate_ai_analysis(current_price, rsi, macd, macd_signal, ema50, ema200, a
 @app.get("/api/analyze")
 def analyze_symbol(symbol: str = "THYAO.IS", timeframe: str = "1Y"):
     try:
+        symbol = symbol.strip().upper()
+        timeframe = timeframe.strip().upper()
+
+        if not SYMBOL_PATTERN.match(symbol):
+            raise HTTPException(
+                status_code=400,
+                detail="Geçersiz sembol formatı. Örn: THYAO.IS, AAPL, BTC-USD",
+            )
+
         tf_map = {
             "1G": {"period": "1d", "interval": "5m"},
             "1H": {"period": "5d", "interval": "15m"},
@@ -233,7 +318,14 @@ def analyze_symbol(symbol: str = "THYAO.IS", timeframe: str = "1Y"):
             "1Y": {"period": "1y", "interval": "1d"},
             "5Y": {"period": "5y", "interval": "1wk"}
         }
-        tf = tf_map.get(timeframe.upper(), tf_map["1Y"])
+        if timeframe not in tf_map:
+            raise HTTPException(status_code=400, detail="Geçersiz zaman dilimi seçildi.")
+        tf = tf_map[timeframe]
+
+        cache_key = f"analyze:{symbol}:{timeframe}"
+        cached = get_cached_response(cache_key, ttl_seconds=60)
+        if cached is not None:
+            return cached
 
         ticker = yf.Ticker(symbol)
         df = ticker.history(period=tf["period"], interval=tf["interval"])
@@ -328,15 +420,21 @@ def analyze_symbol(symbol: str = "THYAO.IS", timeframe: str = "1Y"):
                         link = n.get("link", "")
                         
                     if title:
+                        safe_link = (
+                            link
+                            if isinstance(link, str)
+                            and link.startswith(("https://", "http://"))
+                            else ""
+                        )
                         news.append({
                             "title": title,
                             "publisher": publisher,
-                            "link": link
+                            "link": safe_link
                         })
         except:
             pass
 
-        return {
+        result = {
             "symbol": symbol.upper(),
             "current_price": safe_round(current_price),
             "indicators": {
@@ -352,11 +450,24 @@ def analyze_symbol(symbol: str = "THYAO.IS", timeframe: str = "1Y"):
             "chart_data": chart_data,
             "news": news
         }
+        set_cached_response(cache_key, result)
+        return result
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"[ERROR] analyze_symbol ({symbol}):", e)
+        if "too many requests" in str(e).lower() or "rate limit" in str(e).lower():
+            raise HTTPException(
+                status_code=429,
+                detail="Veri sağlayıcı (Yahoo Finance) yoğunluğu. Lütfen 1-2 dakika sonra tekrar deneyin.",
+            )
+        raise HTTPException(
+            status_code=500,
+            detail="Veri analiz edilirken sunucu tarafında geçici bir hata oluştu.",
+        )
 
 # Katılım Endeksi (Halal) etiketli semboller (Örnek Liste)
 KATILIM_HISSELERI = {
@@ -379,6 +490,10 @@ SCAN_POOL = [
 @app.get("/api/scan")
 def scan_opportunities():
     try:
+        cached = get_cached_response("scan:all", ttl_seconds=300)
+        if cached is not None:
+            return cached
+
         # 6 Aylık veri çekiyoruz (EMA 50 ve geniş trend için yeterli)
         # Yahoo Finance 'Too Many Requests' hatasını önlemek için threads=False yapıldı
         data = yf.download(SCAN_POOL, period="6mo", interval="1d", group_by="ticker", threads=False)
@@ -488,11 +603,22 @@ def scan_opportunities():
         # Fırsatları Fırsat Skoruna göre büyükten küçüğe sırala ve sadece en iyi 12 hisseyi döndür
         opportunities.sort(key=lambda x: x["score"], reverse=True)
         top_opportunities = opportunities[:12]
-            
-        return {"opportunities": top_opportunities}
+
+        result = {"opportunities": top_opportunities}
+        set_cached_response("scan:all", result)
+        return result
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print("[ERROR] scan_opportunities:", e)
+        if "too many requests" in str(e).lower() or "rate limit" in str(e).lower():
+            raise HTTPException(
+                status_code=429,
+                detail="Veri sağlayıcı (Yahoo Finance) yoğunluğu. Lütfen birkaç dakika sonra tekrar deneyin.",
+            )
+        raise HTTPException(
+            status_code=500,
+            detail="Piyasa taraması sırasında geçici bir sunucu hatası oluştu.",
+        )
 
 @app.get("/api/whales")
 def get_whales():
@@ -500,6 +626,10 @@ def get_whales():
     Son 15 dakikalık verilerde hacmi %300'den fazla artan hisseleri bulur (Balina Atağı).
     """
     try:
+        cached = get_cached_response("whales:all", ttl_seconds=90)
+        if cached is not None:
+            return cached
+
         # Son 1 günün 15 dakikalık mumları. Hızlı tarama için threads=False
         data = yf.download(SCAN_POOL, period="1d", interval="15m", group_by="ticker", threads=False)
         whales = []
@@ -570,10 +700,16 @@ def get_whales():
                 
         # Orana göre sırala, en büyük balinalar en üstte
         whales.sort(key=lambda x: x["ratio"], reverse=True)
-        return {"whales": whales[:5]} # Çok fazla bildirim gitmemesi için en büyük 5 taneyi döndür
+        result = {"whales": whales[:5]} # Çok fazla bildirim gitmemesi için en büyük 5 taneyi döndür
+        set_cached_response("whales:all", result)
+        return result
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print("[ERROR] get_whales:", e)
+        raise HTTPException(
+            status_code=500,
+            detail="Balina taraması sırasında geçici bir sunucu hatası oluştu.",
+        )
 
 def check_breakouts_task():
     try:
@@ -633,4 +769,6 @@ def health_check():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run(app, host=host, port=port)

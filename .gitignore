@@ -1,16 +1,31 @@
-# Python / Backend
-ai-service/venv/
-ai-service/__pycache__/
-ai-service/.env
-*.pyc
+# Environment & Secrets (Tüm klasörlerdeki gizli .env dosyaları)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
 
-# Node.js / Frontend
-frontend/node_modules/
+# Bot Çalışma Belleği
+bot_memory.json
+**/bot_memory.json
+
+# Python / Backend
+venv/
+.venv/
+**/venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Node.js / Frontend & Services
+node_modules/
+**/node_modules/
 frontend/.next/
 frontend/out/
-frontend/.env
 *.log
 
-# OS Files
+# OS & Editor Files
 .DS_Store
 Thumbs.db

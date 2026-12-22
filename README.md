@@ -11,6 +11,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-14-black.svg?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Render](https://img.shields.io/badge/Deployed_on-Render-46E3B7.svg?style=for-the-badge&logo=render&logoColor=white)](https://render.com)
 [![Telegram](https://img.shields.io/badge/Telegram-Bot_API-2CA5E0.svg?style=for-the-badge&logo=telegram&logoColor=white)](https://core.telegram.org/bots)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 </div>
 
@@ -35,7 +36,7 @@ Bunun yanı sıra **Balina Radarı (Whale Radar)** teknolojisi ile hacimde yaşa
 ## ✨ Temel Özellikler
 
 ### 🔍 1. Canlı Balina Radarı (Whale Radar)
-Sistem arka planda her 3 dakikada bir tüm havuzu (BIST ve Kripto) tarar. Bir varlığın 15 dakikalık grafiğinde hacim, son 20 periyodun ortalamasına göre **%300 (3 Kat)** oranında artış gösterirse:
+Sistem arka planda her 5 dakikada bir tüm havuzu (BIST ve Kripto) tarar. Bir varlığın 15 dakikalık grafiğinde hacim, son 20 periyodun ortalamasına göre **%300 (3 Kat)** oranında artış gösterirse:
 - **Yön Tespiti:** Mumun kapanışına göre olayın `ALIM (Pump)` veya `SATIŞ (Dump)` olduğuna karar verir.
 - **Telegram Entegrasyonu:** Akıllı tekrarlama filtresi ile aynı mum içinde sizi defalarca rahatsız etmeden telefonunuza 7/24 Telegram bildirimi yollar.
 
@@ -91,16 +92,17 @@ cd ../frontend
 npm install
 ```
 
-### 3. Telegram Ayarları (Opsiyonel)
-Sistemin Telegram bildirimi göndermesi için `ai-service` klasörünün içine bir `.env` dosyası oluşturun ve şu bilgileri ekleyin:
+### 3. Ortam Değişkenleri (Opsiyonel)
+- **Telegram Bildirimleri (Backend):** `ai-service/.env.example` dosyasını `ai-service/.env` olarak kopyalayın ve bilgilerinizi ekleyin:
 ```env
 TELEGRAM_BOT_TOKEN=sizin_bot_token_numaraniz
 TELEGRAM_CHAT_ID=sizin_chat_id_numaraniz
 ```
+- **API Adresi (Frontend):** Lokal geliştirmede arayüz otomatik olarak `http://localhost:8000` adresine bağlanır. Özel bir sunucu adresi kullanmak için `frontend/.env.example` dosyasını `frontend/.env.local` olarak kopyalayıp `NEXT_PUBLIC_API_URL` değerini güncelleyebilirsiniz.
 
 ### 4. Çalıştırma
-Projeyi masaüstündeki `start_terminal.bat` dosyasına çift tıklayarak tek seferde çalıştırabilir veya terminallerden ayrı ayrı başlatabilirsiniz:
-- **Backend:** `uvicorn main:app --host 0.0.0.0 --port 8000`
+Windows'ta kök dizindeki `start_terminal.bat` dosyasına çift tıklayarak tek seferde çalıştırabilir veya terminallerden ayrı ayrı başlatabilirsiniz:
+- **Backend:** `uvicorn main:app --host 127.0.0.1 --port 8000`
 - **Frontend:** `npm run dev`
 
 ---
@@ -119,12 +121,20 @@ Eğer bilgisayarınız kapalıyken bile telefonunuza bildirim gelmesini istiyors
    - `PYTHON_VERSION`: `3.11.9`
    - `TELEGRAM_BOT_TOKEN`: `...`
    - `TELEGRAM_CHAT_ID`: `...`
-5. Kurulum bittikten sonra uygulamanın uyku moduna girmemesi için **UptimeRobot** ile sitenize 5 dakikada bir ping atabilirsiniz.
+   - `ALLOWED_ORIGINS`: `https://sizin-arayuz-adresiniz.vercel.app`
+5. Kurulum bittikten sonra ücretsiz katmanda uygulamanın uyku moduna girmemesi için **cron-job.org** üzerinden sunucu adresinize 10 dakikada bir ping atacak bir görev tanımlayabilirsiniz.
+
+---
+
+## ⚠️ Yasal Uyarı (Sorumluluk Reddi)
+
+Bu yazılım ve ürettiği tüm puanlar, teknik göstergeler, kırılım/balina bildirimleri ve ATR tabanlı fiyat projeksiyonları **yalnızca eğitim, araştırma ve algoritmik veri görselleştirme amacıyla** geliştirilmiştir. Burada yer alan hiçbir veri veya analiz, Sermaye Piyasası Kurulu (SPK) mevzuatı veya herhangi bir finansal düzenleme kapsamında **yatırım danışmanlığı ya da alım-satım tavsiyesi niteliği taşımaz**. Yatırım kararlarınızdan doğabilecek kâr veya zararlardan geliştirici sorumlu tutulamaz.
 
 ---
 <div align="center">
 <i>"Trend is your friend, but volume is your guide."</i>
 <br><br>
 <b>Geliştirici: Eren</b>
-https://ai-trading-terminal-five.vercel.app/
+<br>
+<a href="https://ai-trading-terminal-five.vercel.app/">https://ai-trading-terminal-five.vercel.app/</a>
 </div>
